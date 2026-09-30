@@ -383,7 +383,9 @@ stargazer(props_df,
 
 dd$weight <- weights(dd_svy_rake_trim)
 dat <- dat %>% 
-  left_join(dd %>% dplyr::select(rid, weight))
+  left_join(dd)
+# remove join on RID - https://github.com/soubhikbarari/political-deepfake-fx/issues/1
+
 dat$weight[is.na(dat$weight)] <- 0
 
 ## update data file
