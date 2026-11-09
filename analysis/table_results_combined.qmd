@@ -1,0 +1,95 @@
+---
+title: "Combined Regression Tables"
+format:
+  pdf:
+    keep-tex: false
+header-includes:
+  - \usepackage{booktabs}
+---
+
+```{=latex}
+% firststage_deception_byCRT.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_byCRT.tex}
+\clearpage
+
+% firststage_deception_byCRT2.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_byCRT2.tex}
+\clearpage
+
+% firststage_deception_byinfo.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_byinfo.tex}
+\clearpage
+
+% firststage_deception_byinfo2.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_byinfo2.tex}
+\clearpage
+
+% firststage_deception_byPID.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_byPID.tex}
+\clearpage
+
+% firststage_deception_byPID2.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_byPID2.tex}
+\clearpage
+
+% firststage_deception_bysexism.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_bysexism.tex}
+\clearpage
+
+% firststage_deception_bysexism2.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception_bysexism2.tex}
+\clearpage
+
+% firststage_deception.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception.tex}
+\clearpage
+
+% firststage_deception2.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_deception2.tex}
+\clearpage
+
+% firststage_feelings_byPID.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_feelings_byPID.tex}
+\clearpage
+
+% firststage_feelings_bysexism.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_feelings_bysexism.tex}
+\clearpage
+
+% firststage_feelings.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_feelings.tex}
+\clearpage
+
+% firststage_mediatrust.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_mediatrust.tex}
+\clearpage
+
+% firststage_mediatrust2.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_mediatrust2.tex}
+\clearpage
+
+% firststage_mediatrust3.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_mediatrust3.tex}
+\clearpage
+
+% firststage_mediatrust4.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/firststage_mediatrust4.tex}
+\clearpage
+
+% secondstage_accuracy.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/secondstage_accuracy.tex}
+\clearpage
+
+% secondstage_fnr.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/secondstage_fnr.tex}
+\clearpage
+
+% secondstage_fpr.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/secondstage_fpr.tex}
+\clearpage
+
+% weights.tex
+\input{../dataverse_replication/extracted_contents/home/archive/tables/weights.tex}
+\clearpage
+
+```
