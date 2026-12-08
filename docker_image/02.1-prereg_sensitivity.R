@@ -3,9 +3,6 @@
 # 
 # Author: Soubhik Barari
 # 
-# Environment:
-# - must use R 3.6
-# 
 # Runtime: <1 min
 # 
 # Input:
@@ -28,8 +25,6 @@ theme_linedraw2 <- theme_linedraw() +
           panel.grid.minor = element_blank(),
           panel.spacing = unit(2, "lines"))
 
-# system("mv deepfake.RData deepfake.bak.RData")
-
 #####------------------------------------------------------#
 ##### Different thresholds for stage-2 missing responses ####
 #####------------------------------------------------------#
@@ -38,9 +33,8 @@ dat.viz <- data.frame()
 
 for (i in 1:8) {
     cat(i)
-    system("rm deepfake.RData")
     system(sprintf("Rscript 00-deepfake_make_data.R --idtask_NA_threshold %d", i))
-    load("deepfake.RData")
+    load("deepfake_tmp.RData")
     
     dat <- dat[as.numeric(dat$quality) == 2,] 
     
@@ -57,6 +51,8 @@ for (i in 1:8) {
                            tidy(m3) %>% mutate(metric="False Negative Rate"))
     dat.viz.i$threshold <- i
     dat.viz <- bind_rows(dat.viz, dat.viz.i)
+
+    system("rm deepfake_tmp.RData")
 }
 
 dat.viz %>% 

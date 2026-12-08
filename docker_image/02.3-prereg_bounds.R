@@ -8,25 +8,27 @@
 # 
 # Author: Soubhik Barari
 # 
-# Environment:
-# - must use R 3.6
-#
 # Input:
 # - deepfakes.RData
 #
+# Output:
+# - figures/bounds_prereg.pdf
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
 library(magrittr)
 library(latex2exp)
 library(ggplot2)
 library(tidyverse)
+library(broom)
 
 if (!("dat" %in% ls())) {
-    load("deepfake.Rdata")
+    load("intermediate/deepfake.RData")
     dat$lowq <- FALSE
     dat$lowq[dat$quality_pretreat_duration_tooquick | dat$quality_pretreat_duration_tooslow | dat$quality_demographic_mismatch] <- TRUE
     dat$internet_usage <- scales::rescale(dat$internet_usage)
 }
+
+col_grid <- rgb(235, 235, 235, 100, maxColorValue = 255)
 
 #####------------------------------------------------------#
 ##### HELPERS ####

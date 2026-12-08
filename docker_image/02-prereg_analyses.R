@@ -3,9 +3,6 @@
 # 
 # Author: Soubhik Barari
 # 
-# Environment:
-# - must use R 3.6
-# 
 # Runtime: <1 min
 # 
 # Input:
@@ -21,16 +18,13 @@
 ##### Pre-amble ####
 #####------------------------------------------------------#
 
-rm(list=ls())
-
 library(optparse)
 library(tidyverse)
 library(ggplot2)
 library(broom)
 library(stargazer)
 
-setwd("~/Research_Group Dropbox/Soubhik Barari/Projects/repos/deepfakes_project")
-load("deepfake.Rdata")
+load("intermediate/deepfake.RData")
 
 select <- dplyr::select
 
@@ -581,19 +575,20 @@ for (favor in c("post_favor_Biden","post_favor_Klobuchar","post_favor_Sanders","
     plcb_df$target <- favor
     plcbs_df <- bind_rows(plcbs_df, plcb_df)
 }
+
 plcbs_df %>% 
     mutate(target = replace(target, target == "post_favor_Sanders", "Bernie Sanders")) %>% 
     mutate(target = replace(target, target == "post_favor_Klobuchar", "Amy Klobuchar")) %>% 
     mutate(target = replace(target, target == "post_favor_Bloomberg", "Michael Bloomberg")) %>% 
     mutate(target = replace(target, target == "post_favor_Biden", "Joe Biden")) %>% 
     mutate(target = fct_relevel(target, "Joe Biden", "Michael Bloomberg", "Bernie Sanders", "Amy Klobuchar", "Elizabeth Warren")) %>%
-    mutate(model = fct_relevel(model, "without controls", "PID controls", "full controls")) %>%
+    mutate(model = fct_relevel(model, "Without controls", "PID controls", "Full controls")) %>%
     mutate(sig = as.factor(ifelse(estimate-1.96*std.error > 0 | estimate+1.96*std.error < 0, 
                                   "black", "gray"))) %>%
     ggplot(aes(x=target, y=estimate, ymin=estimate-1.96*std.error, ymax=estimate+1.96*std.error, group=term, color=sig)) +
     geom_pointrange(position = position_dodge(width=0.5), size=1) +
     geom_text(aes(label = term, y = estimate+1.96*std.error+2), position = position_dodge(width=0.5), color="black") +
-    coord_flip() +z
+    coord_flip() +
     geom_hline(yintercept=0, lty=2, alpha=0.5) + 
     geom_vline(xintercept=4.5, lty=1, alpha=0.5) +
     ylab("Effect on affect thermometer") + xlab("Affect thermometer target") +
@@ -1330,8 +1325,8 @@ stargazer(h5m,
           column.sep.width = "1pt",
           font.size = "footnotesize",
           style = "apsr",
-          label = "firststage_deception_byC.R.",
-          out="tables/firststage_deception_byC.R..tex")
+          label = "firststage_deception_byCRT",
+          out="tables/firststage_deception_byCRT.tex")
 
 
 (h5m.b1 <- lm(believed1_true ~ treat*crt, dat %>% filter(!is.na(treat), treat != "ad", treat !="skit"))); summary(h5m.b1); 
@@ -1382,8 +1377,8 @@ stargazer(h5m.b1,
           column.sep.width = "1pt",
           font.size = "footnotesize",
           style = "apsr",
-          label="firststage_deception_byC.R.2",
-          out="tables/firststage_deception_byC.R.2.tex")
+          label="firststage_deception_byCRT2",
+          out="tables/firststage_deception_byCRT2.tex")
 
 #####------------------------------------------------------#
 ##### H6a: Heterogeneities in deception by partisanship ####
@@ -2261,13 +2256,13 @@ stargazer(h7b.b1,
 ##      on performance
 (h9.m <- lm(exp_2_pct_correct ~ post_dig_lit, dat)); summary(h9.m); 
 (h89.corr.adj <- lm(exp_2_pct_correct ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief))); summary(h89.corr.adj);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat)); summary(h89.corr.adj);
 (h89.corr.adj.wt <- lm(exp_2_pct_correct ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief), weights=weight)); summary(h89.corr.adj);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat, weights=weight)); summary(h89.corr.adj);
 (h89.corr.adj.hq <- lm(exp_2_pct_correct ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief)%>%filter(!lowq))); summary(h89.corr.adj);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%filter(!lowq))); summary(h89.corr.adj);
 (h89.corr.adj.hq.wt <- lm(exp_2_pct_correct ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief)%>%filter(!lowq), weights=weight)); summary(h89.corr.adj);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%filter(!lowq), weights=weight)); summary(h89.corr.adj);
 
 h89.corr.df <- bind_rows(
     tidy(h9.m),
@@ -2328,13 +2323,13 @@ stargazer(h8.m,
 (h8.m.fpr <- lm(exp_2_pct_false_fake ~ exp_2_prompt_accuracy, dat, weights=weight)); summary(h8.m.fpr); 
 (h9.m.fpr <- lm(exp_2_pct_false_fake ~ post_dig_lit, dat)); summary(h9.m.fpr); 
 (h89.corr.adj.fpr <- lm(exp_2_pct_false_fake ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief))); summary(h89.corr.adj.fpr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat)); summary(h89.corr.adj.fpr);
 (h89.corr.adj.wt.fpr <- lm(exp_2_pct_false_fake ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief), weights=weight)); summary(h89.corr.adj.fpr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat, weights=weight)); summary(h89.corr.adj.fpr);
 (h89.corr.adj.hq.fpr <- lm(exp_2_pct_false_fake ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief)%>%filter(!lowq))); summary(h89.corr.adj.fpr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%filter(!lowq))); summary(h89.corr.adj.fpr);
 (h89.corr.adj.hq.wt.fpr <- lm(exp_2_pct_false_fake ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief)%>%filter(!lowq), weights=weight)); summary(h89.corr.adj.fpr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%filter(!lowq), weights=weight)); summary(h89.corr.adj.fpr);
 
 h89.fpr.df <- bind_rows(
     tidy(h8.m.fpr),
@@ -2396,13 +2391,13 @@ stargazer(h8.m.fpr,
 (h8.m.fnr <- lm(exp_2_pct_false_real ~ exp_2_prompt_accuracy, dat, weights=weight)); summary(h8.m.fnr); 
 (h9.m.fnr <- lm(exp_2_pct_false_real ~ post_dig_lit, dat)); summary(h9.m.fnr); 
 (h89.corr.adj.fnr <- lm(exp_2_pct_false_real ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief))); summary(h89.corr.adj.fnr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat)); summary(h89.corr.adj.fnr);
 (h89.corr.adj.wt.fnr <- lm(exp_2_pct_false_real ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief), weights=weight)); summary(h89.corr.adj.fnr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat, weights=weight)); summary(h89.corr.adj.fnr);
 (h89.corr.adj.hq.fnr <- lm(exp_2_pct_false_real ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief)%>%filter(!lowq))); summary(h89.corr.adj.fnr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%filter(!lowq))); summary(h89.corr.adj.fnr);
 (h89.corr.adj.hq.wt.fnr <- lm(exp_2_pct_false_real ~ post_dig_lit + exp_2_prompt_accuracy + exp_2_before_debrief + exp_1_prompt_info + polknow + internet_usage +
-                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%mutate(exp_2_before_debrief=!exp_2_after_debrief)%>%filter(!lowq), weights=weight)); summary(h89.corr.adj.fnr);
+                              exp_2 + age_65 + educ + I(PID=="Republican")*crt + ambivalent_sexism, dat%>%filter(!lowq), weights=weight)); summary(h89.corr.adj.fnr);
 
 h89.fnr.df <- bind_rows(
     tidy(h8.m.fnr),
@@ -2665,19 +2660,19 @@ if(SHOW_PDFS) system("open figures/secondstage_treatfx_byenv.pdf")
 ##### Cleanup ####
 #####------------------------------------------------------#
 
-suffix <- ""
+## suffix <- ""
 
 # if (ARGS$weight == 1 & "weight" %in% colnames(dat)) {
 #     suffix <- paste0(suffix,"_wt")
 # }
-if (ARGS$response_quality == "low") {
-    suffix <- paste0(suffix,"_lowq")
-}
-if (ARGS$response_quality == "high") {
-    suffix <- paste0(suffix,"_highq")
-}
+## if (ARGS$response_quality == "low") {
+##     suffix <- paste0(suffix,"_lowq")
+## }
+## if (ARGS$response_quality == "high") {
+##     suffix <- paste0(suffix,"_highq")
+## }
 
-if (suffix != "") {
-    system(sprintf("mv tables tables%s", suffix))
-    system(sprintf("mv figures figures%s", suffix))
-}
+## if (suffix != "") {
+##     system(sprintf("mv tables tables%s", suffix))
+##     system(sprintf("mv figures figures%s", suffix))
+## }

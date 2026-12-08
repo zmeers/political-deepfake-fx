@@ -5,9 +5,6 @@
 # 
 # Author: Soubhik Barari
 # 
-# Environment:
-# - must use R 3.6
-# 
 # Runtime: <1 min
 # 
 # Input:
@@ -16,7 +13,6 @@
 #
 # Output:
 # - figures_exploratory/*
-# - tables_exploratory/*
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
 library(optparse)
@@ -29,12 +25,8 @@ library(sandwich)
 
 
 rm(list=ls())
-setwd("~/Research_Group Dropbox/Soubhik Barari/Projects/repos/deepfakes_project")
-load("code/deepfake.Rdata")
+load("intermediate/deepfake.RData")
 
-if (!file.exists("tables_exploratory")) {
-    system("mkdir tables_exploratory")
-}
 if (!file.exists("figures_exploratory")) {
     system("mkdir figures_exploratory")
 }
@@ -56,7 +48,7 @@ z.prop.test = function(x1, x2, n1, n2, alpha=0.05, t = 2){
               p.value=pnorm(-abs(z))))
 }
 
-polknow_quantile <- quantile(dat$polknow, probs=c(0,0.5,1), include.lowest=T)
+polknow_quantile <- quantile(dat$polknow, probs=c(0,0.5,1),na.rm=T,include.lowest=T)
 polknow_quantile[1] <- -Inf
 polknow_quantile[3] <- Inf
 
@@ -135,9 +127,6 @@ arg_list <- list(
     make_option(c("--response_quality"), type="character", default="all", 
         help="Which quality of responses to condition on.",
         metavar="response_quality"),
-    # make_option(c("--weight"), type="numeric", default=0,
-    #             help="Use weights?",
-    #             metavar="weight"),
     make_option(c("--show_pdfs"), type="numeric", default=0,
                 help="Show PDFs in real time?",
                 metavar="show_pdfs")
@@ -148,18 +137,6 @@ SHOW_PDFS <- ARGS$show_pdfs
 
 dat$lowq <- FALSE
 dat$lowq[dat$quality_pretreat_duration_tooquick | dat$quality_pretreat_duration_tooslow | dat$quality_demographic_mismatch] <- TRUE
-
-# if (ARGS$response_quality == "low") {
-#     dat <- dat[dat$quality_pretreat_duration_tooquick | dat$quality_pretreat_duration_tooslow | dat$quality_demographic_mismatch,] ## cond on low quality    
-# }
-# 
-# if (ARGS$response_quality == "high") {
-#     dat <- dat[!dat$quality_pretreat_duration_tooquick & !dat$quality_pretreat_duration_tooslow & !dat$quality_demographic_mismatch,] ## cond on high quality
-# }
-
-# if (ARGS$weight == 0 | !("weight" %in% colnames(dat))) {
-#     dat$weight <- 1
-# } 
 
 theme_linedraw2 <- theme_linedraw() + 
     theme(panel.grid.major = element_blank(),
@@ -180,9 +157,9 @@ weighted.sd <- function(x, w, na.rm = FALSE) {
 }
 
 cor(dat$polknow_warren, dat$believed1_true, use="pairwise.complete.obs")
-#[1] 0.0247331
+#[1] -0.004199651
 cor(dat$polknow_warren, dat$believed_true, use="pairwise.complete.obs")
-#[1] -0.02772854
+#[1] -0.002405591
 
 #####------------------------------------------------------#
 ##### Heterogeneity by specific clip ####
@@ -289,17 +266,6 @@ if(SHOW_PDFS) system("open figures_exploratory/firststage_belief_byscript_binary
 ##### Second-stage clip performance ####
 #####------------------------------------------------------#
 
-# ## code NAs as 0
-# scores_na <- dfsurvdat[,c(nofake_vids, lowfake_vids, hifake_vids)] %>%
-#     gather(key="video", value="response") %>%
-#     mutate(is_real=grepl("real", video)) %>%
-#     mutate(video=gsub("(_|\\.)\\d$", "", video)) %>%
-#     mutate(correct=ifelse(is_real==TRUE & response=="This video is not fake or doctored", 1, 
-#                           ifelse(is_real==FALSE & response=="This video is fake or doctored", 1, 0))) %>%
-#     mutate(correct=replace_na(correct, 0)) %>%
-#     group_by(video) %>%
-#     summarise(pct_correct=mean(correct, na.rm=T)) %>% 
-#     as.data.frame()
 
 scores <- dfsurvdat[,c(nofake_vids, lowfake_vids, hifake_vids)] %>%
     gather(key="video", value="response") %>%
@@ -1156,10 +1122,10 @@ mod <- lm(correct ~ PID*is_obama*is_real + is_logo + meta_OS + age_65 + educ + c
 ## no adjustments
 mod_df <- bind_rows(
   tidy(coeftest(lm(correct ~ PID, 
-                   weight=weight,
+                   # weight=weight,
                    data = responses[!responses$is_trump & responses$is_real,]), vcov=vcovHC)) %>% mutate(real="Authentic", person="Not Trump"),
   tidy(coeftest(lm(correct ~ PID, 
-                   weight=weight,
+                   # weight=weight,
                    data = responses[responses$is_trump & responses$is_real,]), vcov=vcovHC)) %>% mutate(real="Authentic", person="Trump"),
   tidy(coeftest(lm(correct ~ PID, 
                    # weight=weight,
@@ -1221,7 +1187,6 @@ bind_rows(
   mod_df2 %>% mutate(`model:`="weighted regression"),
   mod_df3 %>% mutate(`model:`="weighted regression (interactions)")
 ) %>% 
-  # filter(term == "PIDRepublican" | term == "post_dig_lit") %>%
   filter(term == "PIDRepublican") %>%
   mutate(color=ifelse(p.value < 0.05 & estimate > 0, "black", ifelse(p.value < 0.05 & estimate < 0, "black", "grey50"))) %>% 
   mutate(term = ifelse(term == "PIDRepublican", "Republican\n(vs. Democrat)", "Digital literacy")) %>%
@@ -1242,26 +1207,21 @@ ggsave("figures_exploratory/secondstage_obama_v_trump.pdf", width=8, height=4)
 system("open figures_exploratory/secondstage_obama_v_trump.pdf")
 
 #####------------------------------------------------------#
-##### Correlations with distraction clip attitudes? ####
-#####------------------------------------------------------#
-
-#TODO
-
-#####------------------------------------------------------#
 ##### Correlations b/t 'believe-fake' and 'did-happen'? ####
 #####------------------------------------------------------#
 
+dfsurvdat$fake_vs_didnt_happen_1 <- as.numeric(dfsurvdat$fake_vs_didnt_happen_1)
 ## === Trump resigns ===
 summary(lm(dfsurvdat$fake_vs_didnt_happen_1 ~ I(dfsurvdat$fake_trump_resign=="This video is not fake or doctored")))
 # Coefficients:
 #                                                                            Estimate Std. Error t value Pr(>|t|)    
-# (Intercept)                                                                  9.9206     0.3136   31.64   <2e-16 ***
-# I(dfsurvdat$fake_trump_resign == "This video is not fake or doctored")TRUE  21.6948     2.0343   10.66   <2e-16 ***
+# (Intercept)                                                                  6.3995     0.4946   12.94   <2e-16 ***
+# I(dfsurvdat$fake_trump_resign == "This video is not fake or doctored")TRUE  24.7580     1.8695   13.24   <2e-16 ***
 summary(lm(dfsurvdat$fake_vs_didnt_happen_1 ~ I(dfsurvdat$fake_trump_resign=="This video is fake or doctored")))
 # Coefficients:
 #                                                                        Estimate Std. Error t value Pr(>|t|)    
-# (Intercept)                                                             12.5349     0.3685   34.02   <2e-16 ***
-# I(dfsurvdat$fake_trump_resign == "This video is fake or doctored")TRUE  -7.1720     0.6812  -10.53   <2e-16 ***
+# (Intercept)                                                              31.913      1.404   22.73   <2e-16 ***
+# I(dfsurvdat$fake_trump_resign == "This video is fake or doctored")TRUE  -26.644      1.486  -17.93   <2e-16 ***
 
 dfsurvdat %>% 
   filter(!is.na(factor(fake_trump_resign))) %>%
@@ -1291,10 +1251,7 @@ dfsurvdat %>%
   xlab("Confidence that event took place") + ylab("") + 
   facet_grid(~ fake_trump_resign) +
   scale_fill_manual(values=c("blue","grey","red"), name="Party identification:") +
-  # geom_histogram(color="black", alpha=0.8) + 
   geom_density(color="black", alpha=0.5) + 
-  # scale_y_continuous(trans="log2", expand=c(0,0)) +
-  # scale_y_continuous(breaks=c(0.0, 0.05, 0.1, 0.2, 0.9)) +
   scale_x_continuous(limits=c(1, 100)) +
   theme_linedraw2 +
   theme(
@@ -1313,16 +1270,17 @@ dfsurvdat$real_trump_covid <- ifelse(is.na(factor(dfsurvdat$real_trump_covid)),
                                      as.character(dfsurvdat$real_trump_covid_1),
                                      as.character(dfsurvdat$real_trump_covid))
 
+dfsurvdat$fake_vs_didnt_happen_2 <- as.numeric(dfsurvdat$fake_vs_didnt_happen_2)
 summary(lm(dfsurvdat$fake_vs_didnt_happen_2 ~ I(dfsurvdat$real_trump_covid=="This video is not fake or doctored")))
 # Coefficients:
 #                                                                           Estimate Std. Error t value Pr(>|t|)    
-# (Intercept)                                                                39.9948     0.9112   43.89   <2e-16 ***
-# I(dfsurvdat$real_trump_covid == "This video is not fake or doctored")TRUE  35.3524     1.1016   32.09   <2e-16 ***
+# (Intercept)                                                                40.0095     0.9059   44.16   <2e-16 ***
+# I(dfsurvdat$real_trump_covid == "This video is not fake or doctored")TRUE  35.5265     1.0946   32.46   <2e-16 ***
 summary(lm(dfsurvdat$fake_vs_didnt_happen_2 ~ I(dfsurvdat$real_trump_covid=="This video is fake or doctored")))
 # Coefficients:
 #                                                                       Estimate Std. Error t value Pr(>|t|)    
-# (Intercept)                                                            70.9244     0.5837  121.51   <2e-16 ***
-# I(dfsurvdat$real_trump_covid == "This video is fake or doctored")TRUE -37.4844     1.3761  -27.24   <2e-16 ***
+# (Intercept)                                                             71.102      0.580  122.58   <2e-16 ***
+# I(dfsurvdat$real_trump_covid == "This video is fake or doctored")TRUE  -37.539      1.367  -27.45   <2e-16 ***
 
 dfsurvdat %>% 
   filter(!is.na(factor(real_trump_covid))) %>%
@@ -1332,7 +1290,6 @@ dfsurvdat %>%
   ggplot(aes(x=fake_vs_didnt_happen_2)) + 
   xlab("Confidence that event took place") + ylab("") + 
   facet_grid(~ real_trump_covid) +
-  # scale_y_continuous(trans="log2", expand=c(0,0)) +
   geom_density(color="black", fill="#53B400") + 
   theme_linedraw2 +
   theme(
@@ -1371,17 +1328,18 @@ dfsurvdat$real_obama_missile <- ifelse(is.na(factor(dfsurvdat$real_obama_missile
                                        as.character(dfsurvdat$real_obama_missile_1),
                                        as.character(dfsurvdat$real_obama_missile))
 
+dfsurvdat$fake_vs_didnt_happen_3 <- as.numeric(dfsurvdat$fake_vs_didnt_happen_3)
 summary(lm(dfsurvdat$fake_vs_didnt_happen_3 ~ I(dfsurvdat$real_obama_missile=="This video is not fake or doctored")))
 # Coefficients:
 #                                                                             Estimate Std. Error t value Pr(>|t|)    
-# (Intercept)                                                                  46.0525     0.5151   89.40   <2e-16 ***
-# I(dfsurvdat$real_obama_missile == "This video is not fake or doctored")TRUE  36.0184     1.5463   23.29   <2e-16 ***
+# (Intercept)                                                                  41.8796     0.6464   64.79   <2e-16 ***
+# I(dfsurvdat$real_obama_missile == "This video is not fake or doctored")TRUE  38.3056     1.1117   34.46   <2e-16 ***
 
 summary(lm(dfsurvdat$fake_vs_didnt_happen_3 ~ I(dfsurvdat$real_obama_missile=="This video is fake or doctored")))
-# Coefficients:
-#                                                                         Estimate Std. Error t value Pr(>|t|)    
-# (Intercept)                                                              51.1225     0.5488  93.147  < 2e-16 ***
-# I(dfsurvdat$real_obama_missile == "This video is fake or doctored")TRUE  -7.4933     1.4504  -5.167 2.47e-07 ***
+## Coefficients:
+##                                                                         Estimate Std. Error t value Pr(>|t|)    
+## (Intercept)                                                              69.2704     0.7268   95.31   <2e-16 ***
+## I(dfsurvdat$real_obama_missile == "This video is fake or doctored")TRUE -32.6256     1.0923  -29.87   <2e-16 ***
 
 dfsurvdat %>% 
   filter(!is.na(factor(real_obama_missile))) %>%
@@ -1430,24 +1388,6 @@ ggsave("figures_exploratory/secondstage_fake-vs-happen_obamamissile_byPID.pdf", 
 t.test(dat$post_favor_Warren[dat$believed1_true==1],
        dat$post_favor_Warren[dat$believed1_true==0])
 
-# dat %>%
-#   filter(exp_1_prompt_control==T) %>%
-#   filter(!is.na(believed1_true)) %>%
-#   filter(!is.na(post_favor_Warren))
-#   mutate(believed1_true = ifelse(believed1_true==1,"Credible","Not credible")) %>%
-#   ggplot(aes(x=post_favor_Warren, fill=believed1_true, group=believed1_true)) +
-#     geom_density(alpha = 0.5) +
-#     xlab("Candidate affect thermometer") +
-#     ylab("") +
-#     scale_fill_manual(values = c("darkgreen", "red"), name="Found stimulus:") +
-#     geom_vline(xintercept = mean(dat$post_favor_Warren[dat$believed1_true==1],na.rm=T), color="darkgreen", lty=2) +
-#     geom_vline(xintercept = mean(dat$post_favor_Warren[dat$believed1_true==0],na.rm=T), color="red", lty=2) +
-#     scale_x_continuous(breaks = c(0,25,50,75,100), labels = c("0°","25°","50°","75°","100°")) +
-#     theme_linedraw2 +
-#     theme(legend.position = "top",
-#           axis.text.x = element_text(size=14),
-#           axis.title = element_text(size=16))
-
 dat %>%
   filter(exp_1_prompt_control==T) %>%
   filter(!is.na(believed1_true)) %>%
@@ -1455,7 +1395,6 @@ dat %>%
   mutate(believed1_true = ifelse(believed1_true==1,"Credible","Not credible")) %>%
   ggplot(aes(x=believed1_true, y=post_favor_Warren)) +
     geom_boxplot() +
-    # geom_jitter(width = 0.2, alpha = 0.2) + 
     scale_y_continuous(breaks = c(0,25,50,75,100), labels = c("0°","25°","50°","75°","100°")) +
     ylab("Candidate affect thermometer") + xlab("Credibility response") +
     theme_linedraw2 + 
@@ -1466,7 +1405,6 @@ dat %>%
           axis.title.x = element_text(size=14),
           axis.title.y = element_text(size=14))
 ggsave("figures_exploratory/firststage_affect_by_belief.pdf", width=9, height=4.25)
-# system("open figures_exploratory/firststage_affect_by_belief.pdf")
 
 #####------------------------------------------------------#
 ##### Affect by script ####
@@ -1474,35 +1412,12 @@ ggsave("figures_exploratory/firststage_affect_by_belief.pdf", width=9, height=4.
 
 script_lbls <- c("In-party\nincivility", "Out-party\nincivility", "Past\ncontroversy", "Novel\ncontroversy", "Political\ninsincerity")
 
-# dat %>%
-#   filter(!is.na(script)) %>%
-#   filter(exp_1_prompt_control) %>%
-#   ggplot(aes(x=post_favor_Warren)) +
-#   geom_density(fill="grey", alpha = 0.5) +
-#   ylab("Candidate affect thermometer") + xlab("Script") +
-#   facet_grid(script ~ .) +
-#   geom_vline(data = dat %>%
-#                filter(!is.na(script)) %>%
-#                filter(exp_1_prompt_control) %>%
-#                group_by(script) %>%
-#                summarise(post_favor_Warren_mean = mean(post_favor_Warren, na.rm=T),
-#                          post_favor_Warren_sd = sd(post_favor_Warren, na.rm=T)/sqrt(n())),
-#              aes(xintercept = post_favor_Warren_mean), lty=2) +
-#   theme_linedraw2 + 
-#   theme(title = element_text(size=5),
-#         axis.text.x = element_text(size=12),
-#         axis.text.y = element_text(size=12),
-#         strip.text = element_text(size=16),
-#         axis.title.x = element_text(size=14),
-#         axis.title.y = element_text(size=14))
-
 dat %>%
   filter(!is.na(script)) %>%
   filter(!is.na(post_favor_Warren)) %>%
   filter(exp_1_prompt_control==TRUE) %>%
   ggplot(aes(x=script, y=post_favor_Warren)) +
   geom_boxplot() +
-  # geom_jitter(width = 0.2, alpha = 0.2) + 
   scale_y_continuous(breaks = c(0,25,50,75,100), labels = c("0°","25°","50°","75°","100°")) +
   scale_x_discrete(labels = script_lbls) +
   ylab("Candidate affect thermometer") + xlab("Script") +
@@ -1514,15 +1429,6 @@ dat %>%
         axis.title.x = element_text(size=14),
         axis.title.y = element_text(size=14))
 ggsave("figures_exploratory/firststage_affect_byscript.pdf", width=9, height=4.25)
-# system("open figures_exploratory/firststage_affect_byscript.pdf")
-
-dat %>%
-  filter(!is.na(script)) %>%
-  filter(!is.na(post_favor_Warren)) %>%
-  filter(exp_1_prompt_control==TRUE) %>%
-  with(., lm(post_favor_Warren ~ script)) %>%
-  summary()
-
   
 #####------------------------------------------------------#
 ##### Experiment 1: Non-parametric tests ####
@@ -1530,72 +1436,72 @@ dat %>%
 
 ## deception
 t.test(na.omit(dat$believed_true[dat$treat_fake_video == 1]), 
-       na.omit(dat$believed_true[dat$treat_fake_audio == 1])) ##t = -1.9296, df = 1767.1, p-value = 0.05382, \delta = -0.119805
+       na.omit(dat$believed_true[dat$treat_fake_audio == 1])) 
 
 t.test(na.omit(dat$believed_true[dat$treat_fake_video == 1]), 
-       na.omit(dat$believed_true[dat$treat_fake_text == 1])) ##t = -1.2151, df = 1761.7, p-value = 0.2245, \delta = -0.075769
+       na.omit(dat$believed_true[dat$treat_fake_text == 1])) 
 
 t.test(na.omit(dat$believed_true[dat$treat_fake_video == 1]), 
-       na.omit(dat$believed_true[dat$treat_skit == 1])) ##t = 8.4754, df = 1083.9, p-value < 2.2e-16, \delta = 0.653852
+       na.omit(dat$believed_true[dat$treat_skit == 1])) 
 
 ## affect
 t.test(na.omit(dat$post_favor_Warren[dat$treat_fake_video == 1]), 
-       na.omit(dat$post_favor_Warren[dat$treat_fake_audio == 1])) ##t = -1.647, df = 1802.3, p-value = 0.09974, \delta = -2.64796
+       na.omit(dat$post_favor_Warren[dat$treat_fake_audio == 1])) 
 
 t.test(na.omit(dat$post_favor_Warren[dat$treat_fake_video == 1]), 
-       na.omit(dat$post_favor_Warren[dat$treat_fake_text == 1])) ##t = -1.8447, df = 1794.4, p-value = 0.06525, \delta = -2.94543
+       na.omit(dat$post_favor_Warren[dat$treat_fake_text == 1])) 
 
 t.test(na.omit(dat$post_favor_Warren[dat$treat_fake_video == 1]), 
-       na.omit(dat$post_favor_Warren[dat$treat_skit == 1])) ##t = -1.0868, df = 1793.6, p-value = 0.2773, \delta = -1.72203
+       na.omit(dat$post_favor_Warren[dat$treat_skit == 1])) 
 
 t.test(na.omit(dat$post_favor_Warren[dat$treat_fake_video == 1]), 
-       na.omit(dat$post_favor_Warren[dat$treat_attackad == 1])) ##t = -0.13861, df = 1787.2, p-value = 0.8898, \delta = -0.22528
+       na.omit(dat$post_favor_Warren[dat$treat_attackad == 1])) 
 
 t.test(na.omit(dat$post_favor_Warren[dat$treat_fake_video == 1]), 
-       na.omit(dat$post_favor_Warren[dat$treat_control == 1])) ##t = -2.793, df = 1767.1, p-value = 0.005278, \delta = -4.53598
+       na.omit(dat$post_favor_Warren[dat$treat_control == 1])) 
 
 ## info
 t.test(dat$believed_true[dat$exp_1_prompt_info],
-       dat$believed_true[dat$exp_1_prompt_control]) ##t = -6.8445, df = 4177.9, p-value = 8.79e-12, \delta = -0.284111
+       dat$believed_true[dat$exp_1_prompt_control]) 
 
 t.test(dat$believed_true[dat$exp_1_prompt_info & dat$treat_fake_video],
-       dat$believed_true[dat$exp_1_prompt_control & dat$treat_fake_video]) ##t = -3.918, df = 853.94, p-value = 9.641e-05, \delta = -0.354745
+       dat$believed_true[dat$exp_1_prompt_control & dat$treat_fake_video]) 
 
 ## heterogeneity by age
 t.test(dat$post_favor_Warren[dat$age_65 == ">65"],
-       dat$post_favor_Warren[dat$age_65 == "<=65"]) ##t = -5.7333, df = 4698, p-value = 1.047e-08, \delta = -5.42
+       dat$post_favor_Warren[dat$age_65 == "<=65"]) 
 
 ## heterogeneity by medium within age
 t.test(dat$post_favor_Warren[dat$age_65 == ">65" & dat$treat_fake_video==1],
-       dat$post_favor_Warren[dat$age_65 == ">65" & dat$treat_fake_text==1]) ##t = -1.4803, df = 771.99, p-value = 0.1392, \delta = -3.81
+       dat$post_favor_Warren[dat$age_65 == ">65" & dat$treat_fake_text==1]) 
 
 ## heterogeneity by sexism
 t.test(dat$believed_true[dat$ambivalent_sexism <= 2.33],
-       dat$believed_true[dat$ambivalent_sexism > 3.66]) ##t = -7.9801, df = 1250.3, p-value = 3.284e-15, \delta = -0.558898
+       dat$believed_true[dat$ambivalent_sexism > 3.66]) 
 
 t.test(dat$post_favor_Warren[dat$ambivalent_sexism <= 2.33],
-       dat$post_favor_Warren[dat$ambivalent_sexism > 3.66]) ##t = 17.772, df = 1525.8, p-value < 2.2e-16, \delta = -25.9583
+       dat$post_favor_Warren[dat$ambivalent_sexism > 3.66]) 
 
 ## heterogeneity by medium within sexism
 t.test(dat$believed_true[dat$ambivalent_sexism > 3.66 & dat$treat_fake_video==1],
-       dat$believed_true[dat$ambivalent_sexism > 3.66 & dat$treat_fake_audio==1]) ##t = 1.122, df = 276.71, p-value = 0.2628, \delta = 0.180147
+       dat$believed_true[dat$ambivalent_sexism > 3.66 & dat$treat_fake_audio==1])
 
 t.test(dat$post_favor_Warren[dat$ambivalent_sexism > 3.66 & dat$treat_fake_video==1],
-       dat$post_favor_Warren[dat$ambivalent_sexism > 3.66 & dat$treat_fake_audio==1]) ##t = -2.0674, df = 277.91, p-value = 0.03962, \delta = -8.41421
+       dat$post_favor_Warren[dat$ambivalent_sexism > 3.66 & dat$treat_fake_audio==1]) 
 
 ## heterogeneity by PID
 t.test(dat$believed_true[dat$PID=="Democrat"],
-       dat$believed_true[dat$PID=="Republican"]) ##t = -13.771, df = 3621.7, p-value < 2.2e-16, \delta = -0.60564
+       dat$believed_true[dat$PID=="Republican"]) 
 
 t.test(dat$post_favor_Warren[dat$PID=="Democrat"],
-       dat$post_favor_Warren[dat$PID=="Republican"]) ##t = 53.531, df = 4753, p-value < 2.2e-16, \delta = -42.58104
+       dat$post_favor_Warren[dat$PID=="Republican"])
 
 ## heterogeneity by polknow
 t.test(dat$believed_true[dat$polknow <= 0.5],
-       dat$believed_true[dat$polknow > 0.5]) ##t = 0.10765, df = 1115.6, p-value = 0.9143, \delta = 0.005508
+       dat$believed_true[dat$polknow > 0.5]) 
 
 t.test(dat$post_favor_Warren[dat$polknow <= 0.5],
-       dat$post_favor_Warren[dat$polknow > 0.5]) ##t = -3.6516, df = 1600.4, p-value = 0.000269, \delta = 3.85
+       dat$post_favor_Warren[dat$polknow > 0.5]) 
 
 #####------------------------------------------------------#
 ##### Experiment 2: Non-parametric tests ####
@@ -1603,27 +1509,27 @@ t.test(dat$post_favor_Warren[dat$polknow <= 0.5],
 
 ## real vs. fake clips
 t.test(scores$pct_correct[grepl("real_",scores$video)]*100, 
-       scores$pct_correct[grepl("fake_",scores$video)]*100) ##t = 0.5702, df = 5.8213, p-value = 0.5899, \delta = 0.0720895
+       scores$pct_correct[grepl("fake_",scores$video)]*100) 
 
 ## logo vs. no logo clips
 t.test(scores$pct_correct[scores$is_logo], 
-       scores$pct_correct[!scores$is_logo]) ##t = 0.53689, df = 5.9601, p-value = 0.6108, \delta = 0.0603977
+       scores$pct_correct[!scores$is_logo]) 
 
 ## obama missile
 chisq.test(
 table(as.character(dfsurvdat$real_obama_missile[as.character(dfsurvdat$PID) %in% c("Democrat", "Republican") & as.character(dfsurvdat$real_obama_missile) != "I don't know"]),
       as.character(dfsurvdat$PID[as.character(dfsurvdat$PID) %in% c("Democrat", "Republican") & as.character(dfsurvdat$real_obama_missile) != "I don't know"]))
-) ##X-squared = 333.34, df = 1, p-value < 2.2e-16
+) 
 
 ## trump apple
 chisq.test(
 table(as.character(dfsurvdat$real_trump_apple[as.character(dfsurvdat$PID) %in% c("Democrat", "Republican") & as.character(dfsurvdat$real_trump_apple) != "I don't know"]),
       as.character(dfsurvdat$PID[as.character(dfsurvdat$PID) %in% c("Democrat", "Republican") & as.character(dfsurvdat$real_trump_apple) != "I don't know"]))
-) ##X-squared = 75.155, df = 1, p-value < 2.2e-16
+) 
 
 ## trump covid
 chisq.test(
 table(as.character(dfsurvdat$real_trump_covid[as.character(dfsurvdat$PID) %in% c("Democrat", "Republican") & as.character(dfsurvdat$real_trump_covid) != "I don't know"]),
       as.character(dfsurvdat$PID[as.character(dfsurvdat$PID) %in% c("Democrat", "Republican") & as.character(dfsurvdat$real_trump_covid) != "I don't know"]))
-) ##X-squared = 169.96, df = 1, p-value < 2.2e-16
+)
 
