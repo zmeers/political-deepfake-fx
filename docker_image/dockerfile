@@ -3,7 +3,7 @@ FROM --platform=linux/amd64 rocker/tidyverse:4.1
 
 RUN apt-get update
 RUN apt-get -y install cmake protobuf-compiler
-RUN R -e "install.packages(c('optparse', 'caret', 'survey', 'stargazer', 'weights', 'latex2exp', 'ggsignif', 'cowplot', 'equivalence', 'lmtest', 'sandwich'), repos = 'http://cran.us.r-project.org')"
+RUN R -e "install.packages(c('optparse', 'caret', 'survey', 'stargazer', 'weights', 'latex2exp', 'ggsignif', 'cowplot', 'equivalence', 'lmtest', 'sandwich'), repos = 'https://cloud.r-project.org')"
 
 RUN mkdir /home/archive/
 RUN mkdir /home/archive/figures
