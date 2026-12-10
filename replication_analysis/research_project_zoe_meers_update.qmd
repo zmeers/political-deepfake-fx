@@ -1,0 +1,302 @@
+---
+title: "Extending *Political Deepfakes* (@barari2025political)"
+author: "Zoe Meers"
+date: today
+date-format: "MMMM D, YYYY"
+format: 
+  pdf:
+    geometry:
+      - top=1in
+      - bottom=1in
+      - left=1in
+      - right=1in
+execute:
+  echo: true
+  eval: true
+  warning: false
+  message: false
+bibliography: political_deepfakes.bib
+abstract: |
+    In their pioneering work on deepfake detection of political scandals in the media, @barari2025political set out to answer three research questions via an RCT: (1) Are deepfake videos more credible than equivalent misinformation presented through other media formats? (2) Are deepfakes more credible to particular subgroups of the population? (3) Are deepfake videos as credible as authentic videos of political elites? This paper extends their work by asking if partisan identity predicts the likelihood of incorrectly classifying authentic political videos as deepfakes? In other words, are partisans more skeptical of media content and do they over-correct for deepfakes? @barari2025political do not address this question, primarily focusing on susceptibility to misinformation - a more broader topic than false-positive misinformation detection. To address this gap in the research design, I successfully replicate and extend their paper by running logistic regressions on the share of real clips judged “fake or doctored” on a per-clip x party ID level in the no-fake video arm only. I also extend the work by looking into heterogenous treatment effects using a flexible machine learning model (Bayesian Additive Regression Trees). This augmentation of existing work, however, is secondary to the primary research project: @barari2025political find that deepfakes are not uniquely deceptive (contrary to popular opinion) - they are no more credible than other forms of misinformation. As such, the key implication is the deepfakes are not particularly deceptive or persuasive, but may erode trust in media by reducing confidence in the overall media landscape.
+---
+
+This paper extension focuses on replicating @barari2025political who measure partisan deepfake credibility and detection. The original research design was conducted via a pre-registered randomized control trial (RCT) where they survey $n = 5,724$ participants. The survey participants are part of two experiments, one focusing on deepfake exposure and the latter on detection accuracy:
+
+1. In the first exposure experiment, the authors implement a 2x6 factorial design where deepfakes were mixed in with other media messaging (text, audio, or a political skit) involving 2020 Democratic primary candidate Elizabeth Warren. The design and layout of the experiment mimics a Facebook newsfeed, where the incorrect content is surrounded by two (real) pieces of media before and after the deepfake video.
+
+2. In the second experiment, respondents are asked to discrimate betwen authentic and deepfake videos. A list of eight videos, split into three groupings (no deepfakes, low rate, 25%, of deepfakes, and high rate, 75%, of deepfakes), are randomly assigned to participants. 
+
+The paper estimates two distinct quantities of interests (i.e. estimands, although the authors never explicitly write this term in the paper) through the separate experiments. 
+
+The first experiment estimates the difference in perceived credibility of misinformation across media formats online. Specifically, the authors compare the average perceived credibility of fake political content disseminated via a deepfake video surrounded by other (fake) media content (audio, news headlines) on a social media newsfeed.
+
+# Potential Outcomes Notation 
+
+The authors do not explicitly outline their experimental design in formal, potential outcomes notation. For clarity, I express the key comparisions in the section below. This notation is my formalization of the comparisons implied by the experimental design, rather than notation used by the authors. 
+
+One can formalize experiment one as 
+$$
+\begin{aligned}
+\text{Let } T_i \in &[ V, A, X ], \text{ where V = video, A = audio and X = text.}\\
+\text{Let } Y_i(T) \text{be the respondent } &i \text{'s perceived credibility of false political claim when presented in format } T. 
+\end{aligned}
+$$
+
+Respondents are exposed to fabricated political claims using one of three formats: video, audio or text. Holding the misinformation constant, the authors estimate the average differences in credibility between the deepfake condition ($V$) versus the other two conditions ($A, X$). Formally stated: 
+
+$$
+\begin{aligned}
+\tau_{V-X} &= \mathbb{E}[Y_i(V) - Y_i(X)] \\
+\tau_{V-A} &= \mathbb{E}[Y_i(V) - Y_i(A)] 
+\end{aligned}
+$$
+
+The central hypotheses for the first experiment are: 
+$$
+\begin{aligned}
+H_0 : \tau_{V-X} = \tau_{V-A} = 0 \\
+H_1 : \tau_{V-X} > \text{ and } \tau_{V-A} > 0 \\
+\end{aligned}
+$$
+
+Likewise, the second experiments estimates the effect of exposure to different information environments on individuals' ability to distinguish authentic political videos from deepfakes. 
+
+The primary outcomes are overall detection accuracy, false-positive rates (the proportion of authentic videos incorrectly classified as fabricated), and false-negative rates (the proportion of deepfakes incorrectly classified as authentic). The primary estimands are the average treatment effects of assignment to different deepfake-prevalence conditions on these measures of detection performance.
+
+Let respondent $i$ be assigned to a treatment assignment: 
+$$
+\begin{aligned}
+F_i \in \{0, 0.25, 0.75\} \text { where } F_i \text { represents proportion of deepfakes in the list of videos.} 
+\end{aligned}
+$$
+
+
+In addition, there was a second timing-based intervention where respondents were told of the deepfakencondition in experiment one before or after experiment two.
+
+$$
+D_i \in [ 0,1 ]
+$$
+
+and 
+
+$$
+P_i \in [ 0,1 ]
+$$
+
+for the accuracy prime where some participants were encouraged to slow down and think about the accuracy of their answer. 
+
+Let $Y_{ij}$ represent respondent $i$'s classification of video $j$:
+
+$$
+\begin{aligned}
+Y_{ij} = \begin{cases}
+1 & \text{if classified as fake}\\
+0 & \text{if classified as authentic}
+\end{cases}
+\end{aligned}
+$$
+
+There are three outcomes of interest in experiment two, including overall accuracy (A), false positive rate (FPR), and false negative rate (FNR): 
+
+$$
+\begin{aligned}
+A_i = \frac{1}{N_i} \sum_{j=1}^{N_i} (Y_{ij}=A_j) \\
+FPR_i =
+\frac{\sum_j (Y_{ij}=1,A_j=0)} {\sum_j (A_j=0)} \\
+FNR_i =
+\frac{\sum_j(Y_{ij}=0,A_j=1)}{\sum_j (A_j=1)}
+\end{aligned}
+$$
+
+Let $Q_i(f,d,p)$ represent any of the three respondent-level outcomes under treatment assignment $(f,d,p)$.
+
+The primary estimands are the average treatment effects of deepfake prevalence. For example, comparing high and no-deepfake prevalence:
+$$
+\tau_{H-N}
+= \mathbb{E}[Q_i(0.75,D_i,P_i)-Q_i(0,D_i,P_i)]
+$$
+
+And comparing low and no-deepfake prevalence:
+
+$$
+\tau_{L-N} = \mathbb{E}[Q_i(0.25,D_i,P_i)-Q_i(0,D_i,P_i)]
+$$
+
+Here, $Q$ can either represent accuracy, FPR, or FNR.
+
+# Replication
+In this extension paper, I am focusing on the replication of experiment two. In large part, my decision on which experiment to replicate rests on my extension to the original design: to test partisan skeptibility to default to content as fake when, in fact, they're shown no deepfakes at all. This is a direct replication of the author's original code. 
+
+## Fig 1: Original paper - graph: Performance comparisons in deepfake detection task by subgroup. 
+
+```{r, out.width="90%", fig.align="center", echo = F} 
+knitr::include_graphics(paste0(here::here(), ("/docker_image/figures/topline_exp2.pdf")))
+```
+
+The authors breakdown the results by party ID, the respondent's score on a cognitive reflection scale, the score on a political knowledge survey battery, digital literacy rating, and the timing and accuracy interventions. 
+
+I note some issues with the graph as presented above. There is no legend key, so I remain unsure what the fill refers to. The text on the right hand side denoting the groupings within the facets are not rotated 90 degrees and hence are quite challenging to read. I would much rather the grouping titles to be above each row in the faceted graph. 
+
+A more ideal presentation of the data is shown below: 
+
+## Table 1: Summary statistics - deepfake detection performance by subgroup
+```{r, echo = F}
+library(kableExtra)
+library(tidyverse) 
+
+df <- read_csv(paste0(here::here(), "/analysis/exp_2_replicate.csv")) |>
+  select(metric, group, estimate, std.error, panel)
+# ── Define reference categories per panel ────────────────────────────────────
+refs <- c(
+  "By Environment"            = "High Fake",
+  "By Intervention Subgroups" = "No accuracy prime",
+  "By Political Knowledge"    = "Less knowledge",
+  "By Digital Literacy"       = "Low digital literacy",
+  "By Cognitive Reflection"   = "Low cognitive reflection",
+  "By Partisan Affiliation"   = "Democrat"
+)
+
+# ── Pivot to wide FIRST, then compute CIs ────────────────────────────────────
+wide <- df |>
+  pivot_wider(
+    names_from  = metric,
+    values_from = c(estimate, std.error)
+  ) |>
+  rename(
+    Accuracy    = `estimate_Accuracy`,
+    FNR         = `estimate_False Negative Rate`,
+    FPR         = `estimate_False Positive Rate`,
+    Accuracy_se = `std.error_Accuracy`,
+    FNR_se      = `std.error_False Negative Rate`,
+    FPR_se      = `std.error_False Positive Rate`
+  ) |>
+  mutate(
+    across(c(Accuracy, FNR, FPR), ~ . * 100),
+    across(c(Accuracy_se, FNR_se, FPR_se), ~ . * 100),
+    Accuracy_lo = Accuracy - 1.96 * Accuracy_se,
+    Accuracy_hi = Accuracy + 1.96 * Accuracy_se,
+    FNR_lo      = FNR      - 1.96 * FNR_se,
+    FNR_hi      = FNR      + 1.96 * FNR_se,
+    FPR_lo      = FPR      - 1.96 * FPR_se,
+    FPR_hi      = FPR      + 1.96 * FPR_se
+  )
+
+# ── Compute Δ relative to reference within each panel ────────────────────────
+wide <- wide |>
+  group_by(panel) |>
+  mutate(
+    d_Acc = Accuracy - Accuracy[group == refs[panel]][1],
+    d_FNR = FNR      - FNR[group      == refs[panel]][1],
+    d_FPR = FPR      - FPR[group      == refs[panel]][1]
+  ) |>
+  ungroup()
+
+# ── Define display order ──────────────────────────────────────────────────────
+panel_order <- c(
+  "By Environment",
+  "By Cognitive Reflection",
+  "By Digital Literacy",
+  "By Intervention Subgroups",
+  "By Partisan Affiliation",
+  "By Political Knowledge"
+)
+
+group_order <- c(
+  "No Fake", "Low Fake", "High Fake",
+  "Low cognitive reflection", "Moderate cognitive reflection", "High cognitive reflection",
+  "Low digital literacy", "Moderate digital literacy", "High digital literacy",
+  "Debriefed before", "Debriefed after", "Accuracy prime", "No accuracy prime",
+  "Democrat", "Independent", "Republican",
+  "Less knowledge", "More knowledge"
+)
+
+wide <- wide |>
+  mutate(
+    panel = factor(panel, levels = panel_order),
+    group = factor(group, levels = group_order)
+  ) |>
+  arrange(panel, group)
+
+# ── Append (ref.) marker ─────────────────────────────────────────────────────
+wide <- wide |>
+  mutate(
+    group_label = ifelse(
+      group == refs[as.character(panel)],
+      paste0(group, " (ref.)"),
+      as.character(group)
+    )
+  )
+
+# ── Format functions ──────────────────────────────────────────────────────────
+fmt_ci <- function(est, lo, hi) {
+  ifelse(
+    is.na(est), "—",
+    sprintf("%.2f [%.2f, %.2f]", est, lo, hi)
+  )
+}
+
+fmt_d <- function(x) {
+  ifelse(
+    is.na(x), "—",
+    ifelse(x != 0.0000000, sprintf("%.2f", x), "—")
+  )
+}
+
+# ── Build display data frame ──────────────────────────────────────────────────
+df_display <- wide |>
+  transmute(
+    Subgroup      = group_label,
+    `Acc. (%)`    = fmt_ci(Accuracy, Accuracy_lo, Accuracy_hi),
+    `FNR (%)`     = fmt_ci(FNR, FNR_lo, FNR_hi),
+    `FPR (%)`     = fmt_ci(FPR, FPR_lo, FPR_hi),
+    `Δ Acc. (pp)` = fmt_d(d_Acc),
+    `Δ FNR (pp)`  = fmt_d(d_FNR),
+    `Δ FPR (pp)`  = fmt_d(d_FPR)
+  )
+
+# ── Compute pack_rows indices dynamically ────────────────────────────────────
+group_sizes <- wide |>
+  count(panel) |>
+  arrange(factor(panel, levels = panel_order))
+
+ends   <- cumsum(group_sizes$n)
+starts <- ends - group_sizes$n + 1
+
+tbl <- kable(
+  df_display,
+  format    = "latex",   # swap to "html" for HTML output
+  booktabs  = TRUE,
+  escape = TRUE,
+  align     = c("l", "r", "r", "r", "r", "r", "r"),
+  caption   = "Summary statistics: Deepfake detection performance by subgroup",
+  col.names = c(
+    "Subgroup",
+    "Acc. (%)", "FNR (%)", "FPR (%)",
+    "Δ Acc.", "Δ FNR", "Δ FPR"
+  )
+) |>
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+
+for (i in seq_len(nrow(group_sizes))) {
+  tbl <- pack_rows(tbl, as.character(group_sizes$panel[i]), starts[i], ends[i])
+}
+
+tbl |>
+  footnote(
+    general = "Values are percentages with 95% confidence intervals in square brackets.",
+    general_title = "Note:"
+  )
+```
+
+Overall detection accuracy of deepfake videos remains modest for everyone, ranging from 52–60%. Even the best-performing groups are only slightly better than a coin flip.
+
+Most accuracy differences are driven by FPR variation, not FNR variation. Respondents differ more in how often they incorrectly flag real content than in how often they miss actual deepfakes. Interventions aimed at improving deepfake detection may actually increase false accusations of real content if they simply heighten general suspicion.
+
+# Discussion
+
+This paper was quite easy to replicate. The authors of the project are strong computational social scientists and packaged the replication process well. Among other things like clean `tidyverse` code, the authors also wrapped up the replication code in a Docker file. Docker is a platform that allows users to set software and package versions to a specific timepoint and version release. This made replication easy. 
+
+One issue to note is the difference between the replication code on GitHub and Dataverse. I flagged this with the authors and they will fix in due course. 
+
+
+# References
