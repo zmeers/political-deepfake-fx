@@ -2,7 +2,7 @@
 
 This is the replication folder for POL571 at Princeton University. 
 
-My replication of Barari, et al.'s work can be found in the `replication_analysis` subdirs. 
+My replication of Barari, et al.'s work can be found in the `replication_analysis` subdirs 
 
 ## Replication Code - Available in `original_code` subdir
 
