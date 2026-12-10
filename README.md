@@ -14,7 +14,7 @@ The entire analysis can be replicated in docker by running the following command
 2. `docker run --name my_container user/deepfakes`: Starts a container from the image created in step 1.
 3. `docker cp my_container:/home/archive/ /tmp`: Copies the output of the analysis from the container to the local host directory `/tmp`.
 
-You can also run the analysis without docker, though may encounter software version conflicts. Before doing so, create the additional, empty directories that are made in `original_coe/dockerfile`. The different scripts and necessary data are located in `original_code`, and are as follows: 
+You can also run the analysis without docker, though may encounter software version conflicts. Before doing so, create the additional, empty directories that are made in `original_code/dockerfile`. The different scripts and necessary data are located in `original_code`, and are as follows: 
 
 - `/intermediate`: directory containing R object `deepfake_00.RData`, which includes cleaned and anonymized results from the survey experiments (**exposure** and **detection**) in `dat`, the raw but anonymized survey results in `dfsurvdat`, and clip-level results of the detection experiment (`*fakes`). This was generated from `00-deepfake_make_data.R`, which is not run in this archive because the inputs contain PII. `01-weight_data.R` writes an updated version of this data including survey weights. 
 - `/supplemental_data`: contains data from the CPS used to create survey weights.
