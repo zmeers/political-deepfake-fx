@@ -1,0 +1,147 @@
+---
+title: "Replicating & Extending *Political Deepfakes* (@barari2025political)"
+author: "Zoe Meers"
+date: today
+date-format: "MMMM D, YYYY"
+format: 
+  pdf:
+    geometry:
+      - top=1in
+      - bottom=1in
+      - left=1in
+      - right=1in
+    fig-pos: "H"
+    tbl-pos: "H"
+execute:
+  echo: true
+  eval: true
+  warning: false
+  message: false
+filters:
+  - abstract-wc.lua
+bibliography: political_deepfakes.bib
+abstract: |
+  @barari2025political use survey experiments (n = 5,724) to examine whether deepfakes are more credible than misinformation in other formats, whether effects vary across subgroups, and whether deepfakes are as credible as authentic political content. They conclude that deepfakes are not uniquely deceptive, but may broadly erode trust in media. I successfully replicate their findings, extending their analysis by asking whether partisanship predicts *false positives*: misclassifying authentic content as fake. While @barari2025political briefly addressed this by pooling across varying proportions of deepfakes, I restrict the sample to respondents shown only authentic videos (n = 1,790) and estimate clip-level logistic regressions of misclassification. Democrats dismissed 27% of authentic clips as fake, approximately 8 percentage points more than Republicans. Partisans are 6 points more likely to dismiss embarrassing footage of their own party. The erosion of trust in political media is not uniform across parties.
+---
+```{r echo = F, warnings = F}
+source(knitr::purl(here::here("replication_analysis/analysis/analysis.qmd"), output = tempfile(fileext = ".R"), quiet = TRUE))
+```
+
+\newpage
+# Part I - Memo
+## Research Question
+@barari2025political ask whether political deepfakes are more credible than the same doctored claim in text or audio, and whether people can tell deepfakes apart from authentic political video. My extension asks a narrower question about the detection experiment:^[I replicate only the second (detection) experiment. Replication and extension code available at https://github.com/zmeers/political-deepfake-fx.] when people see only authentic videos, do partisans differ in how often they judge real footage to be fake, and is that tied to whose politician the footage shows? I look at general partisan skepticism, denial of embarrassing own-party footage, and distrust of the out-party.
+
+## Estimand
+### Original Paper
+Respondent $i$ is randomly assigned a deepfake prevalence $F_i \in \{0, 0.25, 0.75\}$ (the share of deepfakes among eight videos), a debrief-timing indicator $D_i$ and an accuracy prime $P_i$. Let $Q_i(f,d,p)$ be $i$'s accuracy, false-positive rate (share of real videos called fake) or false-negative rate under assignment $(f,d,p)$. The primary estimands are the average effects of prevalence, $\tau_{H-N} = \mathbb{E}[Q_i(0.75, D_i, P_i) - Q_i(0, D_i, P_i)]$ and: how detection changes when deepfakes are visible (75% or 25%) rather than not included at all (0%).
+
+### Extension 
+Let $Y_{ij} = 1$ if respondent $i$ calls authentic clip $j$ fake (a false positive), $R_i = 1$ if $i$ is a Republican and $0$ if a Democrat, and $F_i$ the deepfake share of $i$'s feed.
+
+The first two estimands focus on the experiment arm containing zero deepfakes.
+
+1. **H1a (party gap):** $\theta = \mathbb{E}[Y_{ij} \mid R_i = 1, F_i = 0] - \mathbb{E}[Y_{ij} \mid R_i = 0, F_i = 0]$, the difference between Republicans and Democrats in how often they call real clips fake when no deepfakes are present. (Independents are compared to Democrats the same way.) 
+
+2. **H1b (own-party clips, exploratory):** let $g_D$ and $g_R$ be the Democrat − Republican gap in false positives on clips of Democratic and Republican politicians. Resultingly, $\delta = (g_D - g_R)/2$, the probability of calling a real clip fake when it shows one's own party's politician. This is a proxy for in-party embarrassment. 
+
+The third estimand looks at false-positives in the deepfake-heavy environment:
+
+3. **H2 (environment × party):^[My proposal planned to estimate heterogeneous effects with Bayesian Additive Regression Trees (BART). I instead directly test an environment × party interaction.]** $\Delta = \tau(R_i = 1) - \tau(R_i = 0)$, where $\tau = \mathbb{E}[Y_{ij}(F = 0.75) - Y_{ij}(F = 0)]$ is the effect of a deepfake-heavy feed on false positives, computed on clips shown in both environments. $\Delta$ asks whether that effect differs for Republicans and Democrats.
+
+@barari2025political are defining estimands over the eight videos included in the study, not all political content in general. My estimator covers a survey weighted-average over respondents for the eight clips in the original design. 
+
+## Research Design
+
+The paper is a randomized survey experiment fielded on Lucid. Deepfake prevalence, debrief timing and the accuracy prime are randomized independently at the respondent level. In the detection experiment, each respondent watches eight videos and classifies each as real or "fake or doctored." @barari2025political estimate survey-weighted OLS models of respondent-level accuracy, false-positive and false-negative rates on the treatment indicators, adding pre-treatment covariates (political knowledge, digital literacy, cognitive reflection, party, age, education, internet use, ambivalent sexism) to improve precision.
+
+In the extension, my unit of analysis is the respondent × authentic clip. For H1a, I estimate a logistic regression in the no-fake arm:
+
+$$
+\log\frac{\Pr(Y_{ij}=1)}{1-\Pr(Y_{ij}=1)} = \alpha_j + \beta_{\text{Ind}}\,\text{Ind}_i + \beta_{\text{Rep}}\,\text{Rep}_i
+$$
+
+The clip fixed effects $\alpha_j$ reflect how believable each clip is, so $\beta_{\text{Rep}}$ compares Republicans and Democrats (reference level) judging the same clips. All models use survey weights and standard errors clustered by respondent, and I report average marginal effects in percentage points. For H1b, I add an indicator $C_{ij}$ equal to 1 when clip $j$ shows a politician from $i$'s own party, among Democrats and Republicans only.
+
+To test whether the environment affects the two parties differently, I pool authentic clips from all three arms and estimate a linear probability model:
+
+$$
+Y_{ij} = \alpha_j + \gamma_j R_i + \tau_L L_i + \tau_H H_i + \Delta_L (L_i \times R_i) + \Delta_H (H_i \times R_i) + \varepsilon_{ij}
+$$
+
+where $L_i$ and $H_i$ indicate the low- and high-fake environments and $R_i$ a Republican. $\tau_L$ and $\tau_H$ are the environment effects for Democrats, and $\Delta_L$ and $\Delta_H$ how much they differ for Republicans. Clip-specific party gaps $\gamma_j$ ensure the comparison uses only clips shown in both environments.
+
+## Identification Assumptions
+
+Prevalence, debrief timing and the accuracy prime are randomized: $\{Q_i(f,d,p)\} \perp (F_i, D_i, P_i)$. I also assume no interference between respondents - this is very plausible in an online survey. There is also no evidence of differential attrition: in the no-fake arm, 1,780 of 1,790 respondents rated all eight clips. 
+
+## Replication
+
+Using the authors' Docker image, I reproduce their detection graph (Figure 3 in the original paper) results exactly (see @tbl-rep). Accuracy is only 52–60% across subgroups, and groups differ more in false positives than false negatives; Democrats have the highest false-positive rate (24.3% vs. 18.4% for Republicans). 
+
+
+```{r tbl-rep, echo = F}
+#| tbl-cap: "Summary statistics: Deepfake detection performance by subgroup"
+tab_app
+```
+
+
+While completing the replication, I noticed that the GitHub code would not compile.^[I flagged this in the author's repo. See https://github.com/soubhikbarari/political-deepfake-fx/issues/1.] This was a result of a discrepancy between Github and Dataverse code. The differences were reconciled by Chris Lucas on December 8th.
+
+\newpage 
+
+# Part II - Extension 
+
+@barari2025political conclude that deepfakes are not uniquely deceptive, but may erode trust in media - consistent with partisan motivated reasoning theory.My extension tests how robust this claim is. Which partisans missclassify videos and for which particular clips? It is important to better understand in-group and out-group dynamics regarding deepfake detection. While promising descriptive work, this extension cannot really answer *why* there are partisan differences - party ID is not randomized and only one real Republican video was a gaffe (versus regular announcement), compared to seven (real) gaffes of Democrat politicians.^[See @tbl-video for the breakdown.]
+
+I test three hypotheses, using the estimands defined above.
+
+* **H1a (which partisans):** Democrats and Republicans differ in how often they dismiss authentic clips as fake when no deepfakes are present ($\theta \neq 0$).
+
+* **H1b (which clips):** partisans are more likely to dismiss embarrassing footage of their own party's politicians ($\delta > 0$). This is the pattern @barari2025political attribute to motivated reasoning. It is exploratory, since the no-fake arm contains a single embarrassing Republican clip.
+
+* **H2 (environment):** the partisan gap changes with the share of deepfakes in the feed ($\Delta \neq 0$).
+
+The three hypotheses lead to different predictions. General partisan skepticism predicts a similar gap across all clips -- $\delta \approx 0$. Motivated denial predicts larger gaps on own-party gaffes -- $\delta > 0$. Out-party distrust predicts larger gaps on the other party's clips where $\delta < 0$.
+
+## Results
+
+@tbl-summary reports the estimates for all three hypotheses. 
+
+```{r tbl-summary, echo = F}
+summary_tab |> 
+  pack_rows("H1a", 1, 3) |>
+  pack_rows("H1b", 4, 6) |>
+  pack_rows("H2", 7, 8) |>
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+```
+
+In the no-fake environment, the average Democrat labeled 27% of authentic clips as fake. Judging the same clips, Republicans and Independents were both 8.1 percentage points less likely to do so ($p < 0.001$; see @tbl-summary). Comparing respondents' overall shares of clips called fake, the outcome used by @barari2025political, gives nearly identical gaps (8.1 and 7.9 points).
+
+The partisan gap comes from a few politically charged clips. @fig-prob shows that the gap is not uniform across clips. Democrats were much more likely than Republicans to call three clips fake: Obama's hot-mic remark to the Russian president (24 points), Trump's COVID-19 precautions announcement (17 points) and Biden's stutter (14 points), all significant after correcting for testing eight clips. On the remaining clips the gap is small or zero, and on Trump's "soup" gaffe Republicans were slightly more suspicious than Democrats (4 points, which is not a significant result). Two of the three large gaps involve embarrassing footage of Democrats; the third is a non-scandal clip of President Trump.
+
+```{r fig-prob, echo = F, fig.height = 6, fig.weight = 9, fig.cap = "Probability of clip judged authentic or fake by respondent party ID"} 
+clip_probability
+```
+
+On the seven gaffe and hot-mic clips, partisans were 6.3 points more likely to dismiss footage of their own party's politicians. The estimate does not depend on any single Democratic clip: dropping each in turn gives estimates between 4.6 and 7.1 points, and dropping the most influential clip, the Obama hot mic, gives 4.6 points (@fig-loo). However, the only Republican gaffe clip is Trump's "soup" remark, so the partisan comparison rests on one clip.
+
+```{r fig-loo, fig.height = 4, fig.weight = 9, echo = F, fig.cap = "Difference between P(authentic clip judged fake) with all clips versus removing specified clip on Y axis"} 
+loo_graph
+```
+
+Comparing the same authentic clips across randomly assigned environments, a feed with more deepfakes did not change the partisan gap (low-fake: 2.2 points, $p = 0.28$; high-fake: 0.1 points, $p = 0.97$). 
+
+The gap is concentrated in a few clips, so general partisan skepticism does not explain the difference. Large gaps on embarrassing Democratic clips fit the motivated denial hypothesis, but the large gap on the Trump COVID-19 announcement fits out-party distrust. Moreover, the Republican side of the motivated-denial test rests on a single clip. The evidence supports @barari2025political's motivated-reasoning account for Democrats, but not that partisans on both sides dismiss their own party's scandals.
+
+# References
+
+::: {#refs}
+:::
+
+# Appendix
+
+```{r tbl-video, echo = F}
+video_types_tab
+```
+

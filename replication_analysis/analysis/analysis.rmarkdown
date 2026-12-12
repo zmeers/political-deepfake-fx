@@ -1,0 +1,497 @@
+---
+title: "Analyzing *Political Deepfakes*"
+author: "Zoe Meers"
+date: today
+date-format: "MMMM D, YYYY"
+format:
+  pdf:
+    geometry:
+      - top=1in
+      - bottom=1in
+      - left=0.8in
+      - right=0.8in
+execute:
+  echo: true
+  eval: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(sandwich)
+library(lmtest)
+library(marginaleffects)
+
+load(here::here("original_code/intermediate/deepfake.RData"))
+
+FIG_DIR <- here::here("replication_analysis/analysis/figures")
+TAB_DIR <- here::here("replication_analysis/analysis/tables")
+dir.create(FIG_DIR, showWarnings = FALSE, recursive = TRUE)
+dir.create(TAB_DIR, showWarnings = FALSE, recursive = TRUE)
+
+FAKE_RESPONSE <- "This video is fake or doctored"
+```
+
+
+
+# Data
+
+## Party ID
+
+Same coding as `03-paper_toplines.R`: leaners count as partisans.
+
+
+
+```{r}
+#| label: pid
+dfsurvdat$PID_main <- as.character(dfsurvdat$PID_main)
+dfsurvdat$PID_leaners <- as.character(dfsurvdat$PID_leaners)
+dfsurvdat$PID <- NA_character_
+dfsurvdat$PID[dfsurvdat$PID_main == "Democrat"| dfsurvdat$PID_leaners == "Democrat"]   <- "Democrat"
+dfsurvdat$PID[dfsurvdat$PID_main == "Republican" | dfsurvdat$PID_leaners == "Republican"] <- "Republican"
+dfsurvdat$PID[
+  dfsurvdat$PID_main == "Independent" & !(dfsurvdat$PID_leaners %in% c("Democrat", "Republican"))
+  ] <- "Independent"
+```
+
+
+
+## Clip information
+
+Embarrassment follows the authors' own clip labels in `03-paper_toplines.R`: clips described as a "gaffe" or "hot mic" are coded 1; the one authentic "announcement" (`trump_covid`) is coded 0.
+
+
+
+```{r}
+#| label: clip-info
+clip_info <- tribble(
+  ~pattern,               ~is_real, ~party,       ~embarrassing, ~video_lbl,
+  "real_obama_missile",   TRUE,  "Democrat",   1, "Barack Obama\n(Russian president hot mic)",
+  "real_obama_smoking",   TRUE,  "Democrat",   1, "Barack Obama\n(smoking hot mic)",
+  "real_biden_?fight",    TRUE,  "Democrat",   1, "Joe Biden\n(town hall 'push-up contest' gaffe)",
+  "real_biden_stumble",   TRUE,  "Democrat",   1, "Joe Biden\n(stutter gaffe)",
+  "real_warrenbeer",      TRUE,  "Democrat",   1, "Elizabeth Warren\n(Instagram beer gaffe)",
+  "real_warrenliar",      TRUE,  "Democrat",   1, "Elizabeth Warren\n(post-debate hot mic)",
+  "real_trump_soup",      TRUE,  "Republican", 1, 'Donald Trump\n("soup" press conference gaffe)',
+  "real_trump_apple",     TRUE,  "Republican", 1, "Donald Trump\n(Apple press conference gaffe)",
+  "real_trump_covid",     TRUE,  "Republican", 0, "Donald Trump\n(COVID-19 precautions announcement)",
+  "fake_hilary2",         FALSE, "Democrat",   0, "Hillary Clinton\n(fake debate)",
+  "fake_bernie1",         FALSE, "Democrat",   0, "Bernie Sanders\n(fake debate)",
+  "fake_obama_buzzfeed",  FALSE, "Democrat",   0, "Barack Obama\n(fake news announcement)",
+  "fake_trump_aids",      FALSE, "Republican", 0, "Donald Trump\n(fake AIDS cure announcement)",
+  "fake_trump_resign",    FALSE, "Republican", 0, "Donald Trump\n(fake resignation announcement)",
+  "fake_boris",           FALSE, NA,           0, "Boris Johnson\n(fake Brexit announcement)"
+)
+
+add_clip_info <- function(df) {
+  df |>
+    mutate(pattern = map_chr(video, function(v) {
+      hit <- clip_info$pattern[str_detect(v, clip_info$pattern)]
+      if (length(hit) == 1) hit else NA_character_
+    })) |>
+    left_join(clip_info, by = "pattern", suffix = c("", ".clip"))
+}
+```
+
+
+
+## Reshape: one row per respondent × clip (no-fake arm)
+
+Restrict responses to the no-fake condition.
+
+
+
+```{r}
+#| label: reshape
+nofake_ids <- dat |>
+  filter(exp_2 == "nofake") |>
+  distinct(rid, .keep_all = TRUE) |>
+  select(rid, weight)
+
+nofake_long <- dfsurvdat |>
+  distinct(rid, .keep_all = TRUE) |>
+  inner_join(nofake_ids, by = "rid") |>
+  select(rid, PID, weight, all_of(nofake_vids)) |>
+  mutate(across(all_of(nofake_vids), as.character)) |>
+  pivot_longer(all_of(nofake_vids), names_to = "video", values_to = "response") |>
+  filter(!is.na(response), response != "") |>
+  mutate(video = gsub("(_|\\.)\\d$", "", video),
+         video = ifelse(video == "real_bidenfight", "real_biden_fight", video),
+         is_real = grepl("real", video),
+         fake = as.integer(response == FAKE_RESPONSE)) |>
+  filter(is_real) |>
+  distinct(rid, video, .keep_all = TRUE) |> 
+  add_clip_info() |>
+  rename(clip_party = party)
+
+stopifnot(!anyNA(nofake_long$embarrassing))
+
+# partisans only
+cong_dat <- nofake_long |>
+  filter(PID %in% c("Democrat", "Republican"), !is.na(clip_party)) |>
+  mutate(copartisan = as.integer(PID == clip_party),
+         PID = factor(PID, levels = c("Democrat", "Republican")))
+
+cong_emb <- cong_dat |> filter(embarrassing == 1)
+
+count(nofake_long, video_lbl, clip_party, embarrassing)
+with(cong_dat, table(PID, copartisan))
+```
+
+
+
+# H1a: Partisan differences in false positives
+
+
+
+```{r}
+#| label: h1a
+h1a_dat <- nofake_long |>
+  filter(PID %in% c("Democrat", "Republican", "Independent")) |>
+  mutate(PID = fct_relevel(factor(PID), "Democrat"))
+
+## Clip-level logit reg with clip fixed effects.
+m_h1a <- glm(fake ~ PID + factor(video), family = quasibinomial,
+             weights = weight, data = h1a_dat)
+
+## Average marginal effect on P(authentic clip judged fake)
+ame_h1a <- avg_comparisons(m_h1a, variables = "PID", vcov = ~rid, wts = "weight")
+ame_h1a
+
+## Respondent-level check: FPR share by party (the authors' outcome)
+resp_fpr <- h1a_dat |>
+  group_by(rid, PID, weight) |>
+  summarise(fpr = mean(fake), .groups = "drop")
+
+m_h1a_resp <- lm(fpr ~ PID, data = resp_fpr, weights = weight)
+ct_resp <- coeftest(m_h1a_resp, vcov = vcovHC(m_h1a_resp, type = "HC2"))
+```
+
+
+
+# By-clip false positives
+
+
+
+```{r}
+#| label: byclip
+#| fig-height: 5.5
+#| fig-width: 7.5
+m_byclip <- glm(fake ~ PID * factor(video), family = quasibinomial,
+                weights = weight, data = cong_dat)
+clip_lookup <- cong_dat |> distinct(video, video_lbl, clip_party, embarrassing)
+
+## Republican - Democrat gap for each clip, BH-corrected across clips (as done in Barari, et. al)
+byclip <- avg_comparisons(m_byclip, variables = "PID", by = "video",
+                          vcov = ~rid, wts = "weight") |>
+  as_tibble() |>
+  mutate(p_bh = p.adjust(p.value, method = "BH")) |>
+  left_join(clip_lookup, by = "video")
+
+write_csv(byclip, file.path(TAB_DIR, "ext_fpr_byclip.csv"))
+
+## Predicted false-positive rate by clip and respondent party
+pred_byclip <- avg_predictions(m_byclip, by = c("video", "PID"),
+                               vcov = ~rid, wts = "weight") |>
+  as_tibble() |>
+  left_join(clip_lookup, by = "video") |>
+  mutate(clip_type = ifelse(embarrassing == 1, "Gaffe / hot mic", "Announcement"))
+
+clip_order <- pred_byclip |>
+  group_by(video_lbl) |> summarise(m = mean(estimate)) |>
+  arrange(m) |> 
+  pull(video_lbl)
+
+pred_byclip <- pred_byclip |> mutate(video_lbl = factor(video_lbl, levels = clip_order))
+
+## Democrat - Republican gap with p values
+sig_lab <- byclip |>
+  mutate(gap = -estimate,   # contrast is Republican - Democrat; flip to D - R
+         stars = case_when(p_bh < .001 ~ "***", p_bh < .01 ~ "**", p_bh < .05 ~ "*", TRUE ~ ""),
+         label = sprintf("D-R: %+.0f pp%s", 100 * gap, stars)) |>
+  left_join(pred_byclip |> group_by(video) |> summarise(ypos = max(conf.high)), by = "video") |>
+  mutate(video_lbl = factor(video_lbl, levels = clip_order))
+
+clip_probability <- ggplot(pred_byclip, aes(x = video_lbl, y = estimate, ymin = conf.low, ymax = conf.high,
+                        colour = PID, shape = clip_type)) +
+  geom_pointrange(position = position_dodge(width = 0.5)) +
+  geom_text(data = sig_lab, aes(x = video_lbl, y = ypos + 0.02, label = label),
+            inherit.aes = FALSE, hjust = 0, size = 3) +
+  facet_grid(clip_party ~ ., scales = "free_y", space = "free_y",
+             labeller = labeller(clip_party = function(x) paste(x, "\npolitician"))) +
+  scale_colour_manual(values = c(Democrat = "#4A6FA5", Republican = "#B84A4A"), name = "Respondent PID") +
+  scale_shape_manual(values = c("Gaffe / hot mic" = 16, "Announcement" = 1), name = "Clip type") +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1),
+                     expand = expansion(mult = c(0.02, 0.45))) +
+  scale_x_discrete(labels = scales::label_wrap(20)) +
+  coord_flip() +
+  labs(x = "Individual clip", y = "P(authentic clip judged fake or doctored)",
+       caption = "D-R: Democrat minus Republican gap. * p < .05, ** p < .01, *** p < .001.") +
+  theme_minimal() + 
+  theme(legend.position = "bottom",
+        legend.box = "vertical", 
+        panel.grid.major.y = element_blank(),
+        strip.text.y = element_text(angle = 0))
+        
+ggsave(plot = clip_probability, file.path(FIG_DIR, "ext_fpr_byclip_byPID.pdf"), width = 7.5, height = 5.5)
+```
+
+
+
+# H1b: Congeniality (exploratory)
+
+A single congeniality parameter: `copartisan` + party + clip fixed effects. With only two clip parties, `copartisan` is the party × clip-party interaction, so a separate `copartisan × PID` term is not identified and is not estimated.
+
+
+
+```{r}
+#| label: h1b-helper
+cong_ame <- function(d, se = TRUE) {
+  empty <- tibble(estimate = NA_real_, std.error = NA_real_,
+                  conf.low = NA_real_, conf.high = NA_real_)
+  if (n_distinct(d$clip_party) < 2) return(empty)
+  m <- glm(fake ~ copartisan + PID + factor(video), family = quasibinomial,
+           weights = weight, data = d)
+  if (is.na(coef(m)["copartisan"])) return(empty)
+  avg_comparisons(m, variables = "copartisan", wts = "weight",
+                  vcov = if (se) ~rid else FALSE) |>
+    as_tibble() |>
+    select(any_of(c("estimate", "std.error", "conf.low", "conf.high")))
+}
+```
+
+```{r}
+#| label: h1b-main
+est_emb <- cong_ame(cong_emb)   # main: embarrassing clips only
+est_all <- cong_ame(cong_dat)   # all authentic clips (includes trump_covid)
+est_emb
+est_all
+```
+
+
+
+## Leave-one-clip-out
+
+
+
+```{r}
+#| label: loo
+#| fig-height: 4.5
+#| fig-width: 7
+loo <- cong_emb |>
+  distinct(video, video_lbl, clip_party) |>
+  mutate(res = map(video, function(v) cong_ame(filter(cong_emb, video != v)))) |>
+  unnest(res) |>
+  mutate(note = ifelse(is.na(estimate),
+                       "not identified (no clips left from one party)", ""))
+
+loo <- loo |> select(video_lbl, estimate, conf.low, conf.high, note)
+write_csv(loo, file.path(TAB_DIR, "ext_fpr_leave_one_out.csv"))
+
+loo_graph <- loo |>
+  filter(!is.na(estimate)) |>
+  ggplot(aes(x = reorder(video_lbl, estimate), y = estimate,
+             ymin = conf.low, ymax = conf.high)) +
+  geom_hline(yintercept = 0, colour = "grey50") +
+  geom_hline(yintercept = est_emb$estimate, linetype = 2, colour = "darkgrey") +
+  geom_pointrange() +
+  coord_flip() +
+  scale_y_continuous(labels = scales::label_number(accuracy = 1, scale = 100, suffix = " pp")) +
+  labs(x = "Individual clip dropped from analysis",
+       y = "Congeniality effect on P(authentic clip judged\n fake)",
+       caption = "Dashed line: estimate with all embarrassing clips. 95% CIs clustered by respondent.") +
+  theme_minimal()
+
+ggsave(plot = loo_graph, file.path(FIG_DIR, "ext_fpr_leave_one_out.pdf"), width = 7, height = 4.5)
+```
+
+
+
+## Clip-level power
+
+Treating clips as sampled: the congeniality contrast is (mean Democrat − Republican gap on Democratic gaffe clips) − (gap on the one Republican gaffe clip). Assumes the Republican clip varies like the Democratic ones.
+
+
+
+```{r}
+#| label: clip-power
+gaps <- byclip |>
+  filter(embarrassing == 1) |>
+  mutate(gap = -estimate)  
+
+dem <- gaps$gap[gaps$clip_party == "Democrat"]
+rep <- gaps$gap[gaps$clip_party == "Republican"]
+
+did <- mean(dem) - mean(rep)
+se  <- sd(dem) * sqrt(1 / length(dem) + 1 / length(rep))
+clip_power <- tibble(did = did, se = se, t = did / se,
+                     p = 2 * pt(-abs(did / se), df = length(dem) - 1),
+                     mde_respondent = 2.8 * est_emb$std.error)   # MDE at 80% power, respondent SEs
+clip_power
+```
+
+```{r}
+all_vids <- unique(c(nofake_vids, lowfake_vids, hifake_vids))
+
+env_ids <- dat |>
+  filter(exp_2 %in% c("nofake", "lofake", "hifake")) |>
+  distinct(rid, .keep_all = TRUE) |>
+  select(rid, weight, env = exp_2)
+
+env_long <- dfsurvdat |>
+  distinct(rid, .keep_all = TRUE) |>
+  inner_join(env_ids, by = "rid") |>
+  select(rid, PID, weight, env, any_of(all_vids)) |>
+  mutate(across(any_of(all_vids), as.character)) |>
+  pivot_longer(any_of(all_vids), names_to = "video", values_to = "response") |>
+  filter(!is.na(response), response != "") |>
+  mutate(video   = gsub("(_|\\.)\\d$", "", video),
+         video   = ifelse(video == "real_bidenfight", "real_biden_fight", video),
+         is_real = grepl("real", video),
+         fake    = as.integer(response == FAKE_RESPONSE)) |>
+  filter(is_real) |>    
+  distinct(rid, video, .keep_all = TRUE) |>
+  add_clip_info() |>
+  filter(PID %in% c("Democrat", "Republican")) |>
+  mutate(PID = factor(PID, levels = c("Democrat", "Republican")),
+         env = factor(env, levels = c("nofake", "lofake", "hifake")))
+
+clip_by_env <- env_long |> count(env, video_lbl) |> pivot_wider(names_from = env, values_from = n)
+
+write_csv(clip_by_env, file.path(TAB_DIR, "ext_fpr_clips_by_env.csv"))
+```
+
+
+
+
+# Summary table
+
+
+
+```{r}
+#| label: summary-table
+drop_missile <- loo |> filter(video_lbl == "Barack Obama\n(Russian president hot mic)")
+
+fmt <- function(est, lo, hi) sprintf("%.1f pp [%.1f, %.1f]", 100 * est, 100 * lo, 100 * hi)
+
+summary_tab <- tribble(
+  ~Hypothesis, ~Specification, ~Estimate,
+  "H1a",  "Republican vs Democrat (logit, clip FE)",
+    with(filter(as_tibble(ame_h1a), grepl("Republican", contrast)), fmt(estimate, conf.low, conf.high)),
+  "H1a", "Independent vs Democrat (logit, clip FE)",
+    with(filter(as_tibble(ame_h1a), grepl("Independent", contrast)), fmt(estimate, conf.low, conf.high)),
+  "H1b", "Embarrassing clips (logit, clip FE)",
+    with(est_emb, fmt(estimate, conf.low, conf.high)),
+  "H1b", "Embarrassing clips, dropping Obama hot mic",
+    with(drop_missile, fmt(estimate, conf.low, conf.high)),
+  "H1b", "All authentic clips (incl. Trump COVID announcement)",
+    with(est_all, fmt(estimate, conf.low, conf.high))
+)
+
+```
+
+```{r}
+m_hte2 <- lm(fake ~ env * PID + factor(video) * PID,
+             weights = weight, data = env_long)
+hte_test2 <- coeftest(m_hte2, vcov = vcovCL(m_hte2, cluster = ~rid))
+hte_test2[grepl("^env", rownames(hte_test2)), ]
+
+hte_row <- function(term) {
+  r <- hte_test2[term, ]
+  fmt(r[["Estimate"]], r[["Estimate"]] - 1.96 * r[["Std. Error"]],
+      r[["Estimate"]] + 1.96 * r[["Std. Error"]])
+}
+
+summary_tab <- summary_tab |>
+  add_row(Hypothesis="H2", Specification = "Low-fake (OLS, clip x party FE)",
+          Estimate = hte_row("envlofake:PIDRepublican")) |>
+  add_row(Hypothesis="H2", Specification = "High-fake (OLS, clip x party FE)",
+          Estimate = hte_row("envhifake:PIDRepublican"))
+
+
+write_csv(summary_tab, file.path(TAB_DIR, "ext_fpr_summary.csv"))
+
+summary_tab_table <- knitr::kable(summary_tab |> select(-Hypothesis), caption = "Partisan false positives in the no-fake arm. 95% CIs clustered by respondent.")
+summary_tab_table
+```
+
+```{r}
+make_row <- function(spec, est, se, d, p = NULL) {
+  if (is.null(p)) p <- 2 * pnorm(-abs(est / se))
+  tibble(Specification = spec,
+         `Estimate` = 100 * est,
+         `SE (pp)` = 100 * se,
+         `95% CI` = sprintf("[%.1f, %.1f]", 100 * (est - 1.96 * se), 100 * (est + 1.96 * se)),
+         p = ifelse(p < 0.001, "<0.001", sprintf("%.3f", p)),
+         Respondents = n_distinct(d$rid),
+         Clips = n_distinct(d$video))
+}
+
+ame  <- as_tibble(ame_h1a)
+rep_ <- filter(ame, grepl("Republican", contrast))
+ind_ <- filter(ame, grepl("Independent", contrast))
+miss <- filter(loo, grepl("Russian president", video_lbl))
+se_from_ci <- function(lo, hi){(hi - lo) / (2 * 1.96)}
+h2  <- function(term){hte_test2[term, ]}
+
+summary_tab <- bind_rows(
+  make_row("Democrat baseline (%)",
+           ct_resp["(Intercept)", "Estimate"], ct_resp["(Intercept)", "Std. Error"],
+           h1a_dat, p = NA_real_),
+  make_row("Republican vs. Democrat (pp)",           rep_$estimate, rep_$std.error, h1a_dat, rep_$p.value),
+  make_row("Independent vs. Democrat (pp)",          ind_$estimate, ind_$std.error, h1a_dat, ind_$p.value),
+  make_row("Own-party clip, gaffe clips (pp)",       est_emb$estimate, est_emb$std.error, cong_emb),
+  make_row("Dropping Obama hot mic (pp)",            miss$estimate, se_from_ci(miss$conf.low, miss$conf.high),
+           filter(cong_emb, video != "real_obama_missile")),
+  make_row("All authentic clips (pp)",               est_all$estimate, est_all$std.error, cong_dat),
+  make_row("Low-fake x Republican (pp)",              h2("envlofake:PIDRepublican")[["Estimate"]],
+           h2("envlofake:PIDRepublican")[["Std. Error"]], env_long, h2("envlofake:PIDRepublican")[["Pr(>|t|)"]]),
+  make_row("High-fake x Republican (pp)",             h2("envhifake:PIDRepublican")[["Estimate"]],
+           h2("envhifake:PIDRepublican")[["Std. Error"]], env_long, h2("envhifake:PIDRepublican")[["Pr(>|t|)"]])
+) |>
+  knitr::kable(caption = "Partisan false positives in the no-fake arm. 95% CIs clustered by respondent.", digits = c(0, 1, 1, 0, 0, 0, 0, 0),
+             format.args = list(big.mark = ","), booktabs = TRUE)
+```
+
+```{r}
+library(modelsummary)
+m_h1b_emb <- glm(fake ~ copartisan + PID + factor(video), family = quasibinomial, weights = weight, data = cong_emb)
+
+reg_results <- modelsummary(
+  list("H1a (logit)" = m_h1a, "H1b (logit)" = m_h1b_emb, "H2 (LPM)" = m_hte2),
+  vcov      = ~rid,
+  coef_omit = "video", 
+  gof_map   = c("nobs"),
+  stars     = FALSE,
+  notes     = c("Logit coefficients are log odds ratios;","LPM coefficients are in probability units.", "Clip fixed effects (and clip × party effects in H2) not shown.", "SEs clustered by respondent."),
+  output    = "kableExtra"
+)
+```
+
+```{r}
+all_ratings <- dfsurvdat |>
+  distinct(rid, .keep_all = TRUE) |>
+  inner_join(env_ids, by = "rid") |>
+  select(rid, env, any_of(all_vids)) |>
+  mutate(across(any_of(all_vids), as.character)) |>
+  pivot_longer(any_of(all_vids), names_to = "video", values_to = "response") |>
+  filter(!is.na(response), response != "") |>
+  mutate(video = gsub("(_|\\.)\\d$", "", video),
+         video = ifelse(video == "real_bidenfight", "real_biden_fight", video)) |>
+  distinct(rid, video, .keep_all = TRUE) |>
+  add_clip_info()
+
+clip_table <- all_ratings |>
+  count(video_lbl, is_real, party, embarrassing, env) |>
+  mutate(env = factor(env, levels = c("nofake", "lofake", "hifake"))) |>
+  pivot_wider(names_from = env, values_from = n, values_fill = 0, names_sort = TRUE) |>
+  mutate(video_lbl    = str_replace_all(video_lbl, "\n", " "),
+         is_real      = ifelse(is_real, "Real", "Deepfake"),
+         embarrassing = ifelse(embarrassing == 1, "Yes", "No"),
+         party        = replace_na(party, "—")) |>
+  arrange(desc(is_real), party, video_lbl)
+
+write_csv(all_ratings, file.path(TAB_DIR, "ext_all_clips.csv"))
+```

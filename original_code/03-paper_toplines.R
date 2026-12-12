@@ -11,6 +11,7 @@
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
 rm(list=ls())
+setwd(here::here("original_code"))
 load("intermediate/deepfake.RData")
 
 select <- dplyr::select
@@ -447,7 +448,7 @@ pp <- cowplot::plot_grid(panel1,
                          rel_heights = c(2,1.4,8),
                          nrow=3, align="v", axis="lr")
 cowplot::save_plot("figures/topline_exp1_a.pdf", plot = pp, base_height=14, base_width=8)
-system("open figures/topline_exp1_a.pdf")
+#system("open figures/topline_exp1_a.pdf")
 
 #####------------------------------------------------------#
 ##### Experiment 1: affect ####
@@ -954,7 +955,7 @@ pp2 <- cowplot::plot_grid(panel1.b, panel1.b.fx.all, panel1.b.fx.bygroups,
                           rel_heights = c(2,1.4,8),
                           nrow=3, align="v", axis="lr")
 cowplot::save_plot("figures/topline_exp1_b.pdf", plot = pp2, base_height=14, base_width=8)
-system("open figures/topline_exp1_b.pdf")
+#system("open figures/topline_exp1_b.pdf")
 
 #####------------------------------------------------------#
 ##### Experiment 1: combined ####
@@ -975,7 +976,7 @@ pp.B <- cowplot::plot_grid(panel1.b + theme(plot.margin = unit(c(0,0,3,0), "line
 pp.A_B <- cowplot::plot_grid(pp.A, pp.B, 
                              ncol=2, align="h", rel_widths = c(1,1))
 cowplot::save_plot("figures/topline_exp1.pdf", plot = pp.A_B, base_height=14.8, base_width=12)
-system("open figures/topline_exp1.pdf")
+#system("open figures/topline_exp1.pdf")
 
 #####------------------------------------------------------#
 ##### Experiment 1: all baselines ####
@@ -1155,7 +1156,7 @@ baslines1.viz <- cowplot::plot_grid(baselines1.viz.a + theme(strip.text.y = elem
                                     baselines1.viz.b + theme(axis.text.y=element_blank()), 
                                     ncol=2, align="h", rel_widths = c(1,1))
 cowplot::save_plot("figures/topline_exp1_baselines.pdf", plot = baslines1.viz, base_height=8, base_width=12)
-system("open figures/topline_exp1_baselines.pdf")
+#system("open figures/topline_exp1_baselines.pdf")
 
 #####------------------------------------------------------#
 ##### Experiment 2 ####
@@ -1400,7 +1401,7 @@ pp2 <- grid.arrange(grobs=list(plot2.means1 + theme(axis.text.x = element_blank(
                                                                                      strip.text.y = element_text(size=10))),
                     ncol=3, nrow=2, heights=c(1,3.25), widths=c(1.65,1,1))
 ggsave("figures/topline_exp2.pdf", plot = pp2, height=10, width=8)
-system("open figures/topline_exp2.pdf")
+#system("open figures/topline_exp2.pdf")
 
 #####------------------------------------------------------#
 ##### Experiment 2: marginal fx of traits ####
@@ -1547,7 +1548,7 @@ dat.viz %>%
     axis.title.y = element_text(size=18)
   )
 ggsave("figures/secondstage_treatfx.pdf", width=11, height=4)
-system("open figures/secondstage_treatfx.pdf")
+#system("open figures/secondstage_treatfx.pdf")
 
 #####------------------------------------------------------#
 ##### Experiment 2: performance by clip (exploratory) ####
@@ -1720,7 +1721,7 @@ pp2 <- cowplot::plot_grid(p_scores_fake2, p_scores_real2, nrow=2, rel_heights = 
 pp2
 
 cowplot::save_plot("figures/secondstage_byclip_byPID.pdf", plot=pp2, base_width=6.5, base_height=7)
-system("open figures/secondstage_byclip_byPID.pdf")
+#system("open figures/secondstage_byclip_byPID.pdf")
 
 ## error by congenial vs. not 
 mean(dat$exp_2_pct_correct[dat$PID == "Democrat"], na.rm=T) ##0.5421949 (~4 clips)

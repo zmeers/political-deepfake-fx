@@ -1,0 +1,15 @@
+video_lbl,estimate,conf.low,conf.high,note
+"Donald Trump
+(""soup"" press conference gaffe)",NA,NA,NA,not identified (no clips left from one party)
+"Joe Biden
+(town hall 'push-up contest' gaffe)",0.06996143625419758,0.04265821972204545,0.09726465278634971,
+"Joe Biden
+(stutter gaffe)",0.05785785375609428,0.02954305472521549,0.08617265278697306,
+"Barack Obama
+(Russian president hot mic)",0.04639567183452072,0.021568498065057257,0.07122284560398419,
+"Barack Obama
+(smoking hot mic)",0.0707420037731306,0.04437924913165124,0.09710475841460996,
+"Elizabeth Warren
+(Instagram beer gaffe)",0.06747734451314502,0.04010618092448557,0.09484850810180448,
+"Elizabeth Warren
+(post-debate hot mic)",0.06633838920610094,0.039130432531568754,0.09354634588063312,

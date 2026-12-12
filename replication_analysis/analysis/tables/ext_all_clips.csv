@@ -1,0 +1,16 @@
+video_lbl,is_real,party,embarrassing
+Barack Obama (Russian president hot mic),Real,Democrat,Yes
+Barack Obama (smoking hot mic),Real,Democrat,Yes
+Elizabeth Warren (Instagram beer gaffe),Real,Democrat,Yes
+Elizabeth Warren (post-debate hot mic),Real,Democrat,Yes
+Joe Biden (stutter gaffe),Real,Democrat,Yes
+Joe Biden (town hall 'push-up contest' gaffe),Real,Democrat,Yes
+"Donald Trump (""soup"" press conference gaffe)",Real,Republican,Yes
+Donald Trump (Apple press conference gaffe),Real,Republican,Yes
+Donald Trump (COVID-19 precautions announcement),Real,Republican,No
+Barack Obama (fake news announcement),Deepfake,Democrat,No
+Bernie Sanders (fake debate),Deepfake,Democrat,No
+Hillary Clinton (fake debate),Deepfake,Democrat,No
+Donald Trump (fake AIDS cure announcement),Deepfake,Republican,No
+Donald Trump (fake resignation announcement),Deepfake,Republican,No
+Boris Johnson (fake Brexit announcement),Deepfake,—,No

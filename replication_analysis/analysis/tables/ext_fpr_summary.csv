@@ -1,0 +1,8 @@
+Hypothesis,Specification,Estimate
+H1a,"Republican vs Democrat (logit, clip FE)","-8.1 pp [-10.8, -5.4]"
+H1a,"Independent vs Democrat (logit, clip FE)","-8.1 pp [-11.7, -4.5]"
+H1b,"Embarrassing clips (logit, clip FE)","6.3 pp [3.7, 9.0]"
+H1b,"Embarrassing clips, dropping Obama hot mic","4.6 pp [2.2, 7.1]"
+H1b,All authentic clips (incl. Trump COVID announcement),"0.6 pp [-1.5, 2.6]"
+H2,"Low-fake (OLS, clip x party FE)","2.2 pp [-1.8, 6.2]"
+H2,"High-fake (OLS, clip x party FE)","0.1 pp [-5.1, 5.3]"
